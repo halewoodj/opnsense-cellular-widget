@@ -24,26 +24,29 @@ jobs:
             test "$GITHUB_REF_NAME" = "v$version"
           fi
           grep -Fx "const WIDGET_VERSION = '$version';" root/usr/local/opnsense/www/js/widgets/CellularBackup.js
-      - name: Build and smoke-test package on FreeBSD
-        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+      - name: Start FreeBSD VM
+        uses: cross-platform-actions/action@30cde56b87a128507bebea9531205087890ee360 # v1.8.0
         with:
-          release: '15.1'
-          arch: x86_64
-          prepare: pkg install -y python3
-          run: |
-            set -eu
-            test "$(pkg config ABI)" = "FreeBSD:15:amd64"
-            python3 -B tests/test_status.py
-            python3 build-package.py --output dist
-            set -- dist/os-cellular-widget-*.pkg
-            test "$#" -eq 1
-            package="${1%.pkg}-freebsd15-amd64.pkg"
-            mv "$1" "$package"
-            pkg add "$package"
-            pkg check -s os-cellular-widget
-            python3 /usr/local/opnsense/scripts/cellular-widget/read_status.py | python3 -c 'import json,sys; assert json.load(sys.stdin) == {"ok": False}'
-            pkg delete -y os-cellular-widget
-            test ! -e /usr/local/etc/cron.d/cellular_widget
+          operating_system: freebsd
+          version: '15.1'
+          shell: bash
+      - name: Build and smoke-test package on FreeBSD
+        shell: cpa.sh {0}
+        run: |
+          set -euo pipefail
+          sudo env ASSUME_ALWAYS_YES=yes pkg install -y python3
+          test "$(sudo pkg config ABI)" = "FreeBSD:15:amd64"
+          python3 -B tests/test_status.py
+          python3 build-package.py --output dist
+          set -- dist/os-cellular-widget-*.pkg
+          test "$#" -eq 1
+          package="${1%.pkg}-freebsd15-amd64.pkg"
+          mv "$1" "$package"
+          sudo pkg add "$package"
+          sudo pkg check -s os-cellular-widget
+          python3 /usr/local/opnsense/scripts/cellular-widget/read_status.py | python3 -c 'import json,sys; assert json.load(sys.stdin) == {"ok": False}'
+          sudo pkg delete -y os-cellular-widget
+          test ! -e /usr/local/etc/cron.d/cellular_widget
       - name: Write package checksum
         working-directory: dist
         run: sha256sum ./*.pkg > SHA256SUMS
