@@ -1,0 +1,20 @@
+{
+  "name": "os-cellular-widget",
+  "version": "3.0.1",
+  "origin": "net/os-cellular-widget",
+  "comment": "Read-only cellular modem and WAN dashboard widget",
+  "desc": "Reports modem radio readings and the assigned cellular WAN transport on OPNsense.",
+  "maintainer": "local@localhost",
+  "www": "https://github.com/halewoodj/opnsense-cellular-widget",
+  "prefix": "/usr/local",
+  "files": {
+    "/usr/local/etc/cron.d/cellular_widget": "7be3b4a59b68f1e9d9a68e2e5522053345b4a79a28b4eeba61e4ec8f624b25c1",
+    "/usr/local/opnsense/mvc/app/controllers/OPNsense/Cellular/Api/StatusController.php": "d1a7e073c4bf8410607a56f52b47a233214501e30b145224d8347bce41ac48c2",
+    "/usr/local/opnsense/mvc/app/models/OPNsense/Cellular/ACL/ACL.xml": "db2af4760ff00e3906780c15fed9bd83cf32ac8305f4193c632cadd2d295b629",
+    "/usr/local/opnsense/scripts/cellular-widget/read_status.py": "072645e0bbf8611252cdd382d02ef1297ee99a4d89d75ac1b54a33026137daa1",
+    "/usr/local/opnsense/service/conf/actions.d/actions_cellularwidget.conf": "5eba397a03f1005605073d6b791acc2c8a82047f25507f1701dc611e027c8f85",
+    "/usr/local/opnsense/www/js/widgets/CellularBackup.css": "2b4468b1eb37253f36792145b3605708e88a53fac0ade621cbc1e2158dc15ecd",
+    "/usr/local/opnsense/www/js/widgets/CellularBackup.js": "5e4e9c8c51e2cb6bc1a68bec30b279e47b5ee98f8d793c8e0c67f190a01be881",
+    "/usr/local/opnsense/www/js/widgets/Metadata/CellularBackup.xml": "97dadc9bde52677855f88f6becd5665dd19443cece9a2adcfab5aab781b28652"
+  }
+}

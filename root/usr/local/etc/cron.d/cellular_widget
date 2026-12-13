@@ -1,0 +1,2 @@
+MAILTO=""
+* * * * * root /usr/local/bin/python3 /usr/local/opnsense/scripts/cellular-widget/read_status.py --collect

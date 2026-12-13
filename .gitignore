@@ -1,0 +1,5 @@
+__pycache__/
+dist/
+stage.tar.gz
+tests/node_modules/
+cellular-widget.json

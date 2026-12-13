@@ -1,0 +1,11 @@
+{
+  "name": "opnsense-cellular-widget-tests",
+  "private": true,
+  "scripts": {
+    "test": "node widget.cjs"
+  },
+  "devDependencies": {
+    "jquery": "3.7.1",
+    "jsdom": "26.1.0"
+  }
+}

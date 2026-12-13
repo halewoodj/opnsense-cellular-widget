@@ -1,0 +1,668 @@
+#cellular-backup-status {
+    --cellular-border: color-mix(in srgb, currentColor 16%, transparent);
+    --cellular-surface: color-mix(in srgb, currentColor 4%, transparent);
+    --cellular-muted: color-mix(in srgb, currentColor 82%, transparent);
+    container: cellular-backup / inline-size;
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    padding: 4px 8px 5px;
+    line-height: 1.35;
+}
+
+#cellular-backup-status .cellular-notice {
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: var(--cellular-surface);
+    border: 1px solid var(--cellular-border);
+    text-align: start;
+    font-size: 0.9em;
+}
+
+#cellular-backup-status .cellular-notice:is([data-level="stale"], [data-level="error"]) {
+    border-inline-start: 3px solid #b4781e;
+    background: color-mix(in srgb, #b4781e 10%, transparent);
+    font-weight: 600;
+}
+
+#cellular-backup-status .cellular-overview {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    text-align: start;
+}
+
+#cellular-backup-status .cellular-summary,
+#cellular-backup-status .cellular-radio-heading,
+#cellular-backup-status .cellular-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 5px 10px;
+    min-width: 0;
+}
+
+#cellular-backup-status .cellular-network {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 3px 7px;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--cellular-border);
+    border-radius: 20px;
+    background: var(--cellular-surface);
+    padding: 2px 8px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+#cellular-backup-status .cellular-network-name {
+    font-weight: inherit;
+}
+
+#cellular-backup-status .cellular-network-technology {
+    padding-inline-start: 7px;
+    border-inline-start: 1px solid var(--cellular-border);
+    white-space: nowrap;
+}
+
+#cellular-backup-status .cellular-state {
+    --cellular-state-color: #4783cb;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--cellular-border);
+    border-radius: 20px;
+    background: var(--cellular-surface);
+    padding: 2px 8px;
+    font-size: 0.9em;
+    font-weight: 600;
+}
+
+#cellular-backup-status .cellular-state[data-state="active"] {
+    --cellular-state-color: #21965c;
+}
+
+#cellular-backup-status .cellular-state[data-state="offline"] {
+    --cellular-state-color: #cc642e;
+}
+
+#cellular-backup-status .cellular-state::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    border-radius: 50%;
+    background: var(--cellular-state-color);
+}
+
+#cellular-backup-status .cellular-service {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    margin: 0;
+    text-align: start;
+}
+
+#cellular-backup-status .cellular-service > div {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    border: 1px solid var(--cellular-border);
+    border-radius: 20px;
+    background: var(--cellular-surface);
+    padding: 2px 8px;
+}
+
+#cellular-backup-status .cellular-service dt {
+    margin: 0;
+}
+
+#cellular-backup-status .cellular-service dd {
+    --cellular-status-color: currentColor;
+    position: relative;
+    padding-inline-start: 11px;
+    font-size: 0.86em;
+    font-weight: 600;
+}
+
+#cellular-backup-status .cellular-service dd::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 50%;
+    width: 6px;
+    height: 6px;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    background: var(--cellular-status-color);
+}
+
+#cellular-backup-status .cellular-service dd:is([data-status="registered"], [data-status="ready"]) {
+    --cellular-status-color: #21965c;
+}
+
+#cellular-backup-status .cellular-service dd:is([data-status="roaming"], [data-status="searching"], [data-status="initializing"]) {
+    --cellular-status-color: #b4781e;
+}
+
+#cellular-backup-status .cellular-service dd:is([data-status="denied"], [data-status="unregistered"], [data-status="emergency"],
+    [data-status="missing"], [data-status="pin"], [data-status="puk"], [data-status="locked"], [data-status="failure"], [data-status="unsupported"]) {
+    --cellular-status-color: #cc642e;
+}
+
+#cellular-backup-status[data-link-freshness="stale"] .cellular-state::before,
+#cellular-backup-status[data-freshness="stale"] .cellular-service dd::before {
+    background: color-mix(in srgb, currentColor 50%, transparent);
+}
+
+#cellular-backup-status .cellular-radios {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 214px), 1fr));
+    gap: 8px;
+}
+
+#cellular-backup-status .cellular-radio {
+    --cellular-radio-accent: #368790;
+    position: relative;
+    border: 1px solid var(--cellular-border);
+    border-inline-start: 3px solid var(--cellular-radio-accent);
+    border-radius: 8px;
+    background: var(--cellular-surface);
+    padding: 8px 10px 9px;
+    min-width: 0;
+    text-align: start;
+}
+
+#cellular-backup-status .cellular-radio[data-radio="nr"] {
+    --cellular-radio-accent: #8570c7;
+}
+
+#cellular-backup-status .cellular-radio-heading {
+    margin-bottom: 4px;
+}
+
+#cellular-backup-status .cellular-radio-name {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#cellular-backup-status .cellular-band {
+    border: 1px solid var(--cellular-border);
+    border-radius: 4px;
+    padding: 0 5px;
+    font-size: 0.85em;
+    font-weight: 600;
+}
+
+#cellular-backup-status .cellular-radio-link {
+    color: var(--cellular-muted);
+    font-size: 0.84em;
+    font-weight: 500;
+}
+
+#cellular-backup-status .cellular-bars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 16px;
+    flex: 0 0 auto;
+}
+
+#cellular-backup-status .cellular-bars span {
+    width: 4px;
+    height: 4px;
+    border-radius: 1px;
+    background: color-mix(in srgb, currentColor 24%, transparent);
+}
+
+#cellular-backup-status .cellular-bars span:nth-child(2) {
+    height: 8px;
+}
+
+#cellular-backup-status .cellular-bars span:nth-child(3) {
+    height: 12px;
+}
+
+#cellular-backup-status .cellular-bars span:nth-child(4) {
+    height: 16px;
+}
+
+#cellular-backup-status .cellular-bars span.filled {
+    background: var(--cellular-radio-accent);
+}
+
+#cellular-backup-status .cellular-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px 8px;
+    margin: 0;
+}
+
+#cellular-backup-status dt {
+    margin: 0 0 2px;
+    font-size: 0.8em;
+    font-weight: 500;
+    color: color-mix(in srgb, currentColor 84%, transparent);
+}
+
+#cellular-backup-status dd {
+    margin: 0;
+    font-size: 1.08em;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+#cellular-backup-status dd small {
+    font-size: 0.73em;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+#cellular-backup-status .cellular-cell-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 10px;
+    margin: 0;
+    padding: 5px 0 0;
+}
+
+#cellular-backup-status [data-fact="cellId"] {
+    grid-column: 1 / -1;
+}
+
+#cellular-backup-status .cellular-cell-facts dd {
+    font-size: 0.9em;
+    font-weight: 550;
+    overflow-wrap: anywhere;
+}
+
+#cellular-backup-status .cellular-extra {
+    display: grid;
+    gap: 4px;
+    font-size: 0.86em;
+    min-width: 0;
+    text-align: start;
+}
+
+#cellular-backup-status .cellular-extra ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-variant-numeric: tabular-nums;
+}
+
+#cellular-backup-status .cellular-extra li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 7px;
+    border: 1px solid var(--cellular-border);
+    border-radius: 5px;
+    padding: 3px 6px;
+    overflow-wrap: anywhere;
+}
+
+#cellular-backup-status .cellular-carrier-state {
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--cellular-border);
+    color: var(--cellular-muted);
+    font-size: 0.8em;
+    font-weight: 600;
+}
+
+#cellular-backup-status .cellular-carrier-state[data-activity="active"]::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-inline-end: 4px;
+    border-radius: 50%;
+    background: #21965c;
+    vertical-align: 0.12em;
+}
+
+#cellular-backup-status[data-freshness="stale"] .cellular-carrier-state[data-activity="active"]::before {
+    background: color-mix(in srgb, currentColor 50%, transparent);
+}
+
+#cellular-backup-status .cellular-section {
+    border: 1px solid var(--cellular-border);
+    border-radius: 7px;
+    text-align: start;
+    font-size: 0.91em;
+    min-width: 0;
+}
+
+#cellular-backup-status .cellular-section summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 34px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    list-style: none;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+#cellular-backup-status .cellular-section summary::-webkit-details-marker {
+    display: none;
+}
+
+#cellular-backup-status .cellular-section summary:hover,
+#cellular-backup-status .cellular-section[open] > summary {
+    background: var(--cellular-surface);
+}
+
+#cellular-backup-status .cellular-section summary small {
+    margin-inline-start: 3px;
+    color: var(--cellular-muted);
+    font-size: 0.87em;
+    font-weight: 500;
+}
+
+#cellular-backup-status .cellular-chevron {
+    display: grid;
+    place-items: center;
+    flex: 0 0 22px;
+    height: 22px;
+    border: 1px solid var(--cellular-border);
+    border-radius: 50%;
+    background: var(--cellular-surface);
+}
+
+#cellular-backup-status .cellular-chevron::before {
+    content: "";
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid;
+    border-bottom: 2px solid;
+    transform: translateY(-2px) rotate(45deg);
+}
+
+#cellular-backup-status .cellular-section[open] > summary .cellular-chevron::before {
+    transform: translateY(2px) rotate(225deg);
+}
+
+#cellular-backup-status .cellular-cell-details {
+    margin-top: 7px;
+    border: 0;
+    border-top: 1px solid var(--cellular-border);
+    border-radius: 0;
+}
+
+#cellular-backup-status .cellular-cell-details summary {
+    min-height: 30px;
+    padding-inline: 0 2px;
+}
+
+#cellular-backup-status .cellular-cell-details .cellular-chevron {
+    flex-basis: 18px;
+    height: 18px;
+    background: transparent;
+    border: 0;
+}
+
+#cellular-backup-status .cellular-section-body {
+    padding: 7px 8px 8px;
+    border-top: 1px solid var(--cellular-border);
+}
+
+#cellular-backup-status .cellular-antenna-readings {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+#cellular-backup-status .cellular-antenna-readings caption {
+    caption-side: top;
+    color: var(--cellular-muted);
+    font-size: 0.9em;
+    padding: 0 0 3px;
+    text-align: start;
+}
+
+#cellular-backup-status .cellular-antenna-readings th,
+#cellular-backup-status .cellular-antenna-readings td {
+    padding: 2px;
+    text-align: center;
+}
+
+#cellular-backup-status .cellular-antenna-readings th:first-child {
+    text-align: start;
+}
+
+#cellular-backup-status .cellular-antenna-readings tbody th,
+#cellular-backup-status .cellular-antenna-readings tbody td {
+    border-top: 1px solid var(--cellular-border);
+}
+
+#cellular-backup-status .cellular-antenna-readings td {
+    white-space: nowrap;
+}
+
+#cellular-backup-status .cellular-modem-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 7px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#cellular-backup-status .cellular-modem-heading .cellular-model {
+    margin-inline-start: 0;
+}
+
+#cellular-backup-status .cellular-modem-facts {
+    display: grid;
+    gap: 3px;
+    margin: 0;
+}
+
+#cellular-backup-status .cellular-modem-facts > div {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 3px 6px;
+}
+
+#cellular-backup-status .cellular-modem-facts dt {
+    display: flex;
+    align-items: center;
+    min-height: 28px;
+    margin: 0;
+    font-size: 0.88em;
+}
+
+#cellular-backup-status .cellular-modem-facts dd {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 0.95em;
+    font-weight: 500;
+    min-width: 0;
+    min-height: 28px;
+}
+
+#cellular-backup-status .cellular-modem-facts .cellular-help-trigger {
+    padding-inline-start: 0;
+}
+
+#cellular-backup-status .cellular-modem-facts code {
+    flex: 1 1 160px;
+    min-width: 0;
+    color: inherit;
+    background: transparent;
+    padding: 0;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+#cellular-backup-status .cellular-copy {
+    min-height: 28px;
+    padding: 2px 8px;
+    border: 1px solid var(--cellular-border);
+    border-radius: 5px;
+    background: var(--cellular-surface);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+#cellular-backup-status .cellular-copy-feedback {
+    margin: 0;
+    color: var(--cellular-muted);
+}
+
+#cellular-backup-status .cellular-copy-feedback:not(:empty) {
+    margin-top: 4px;
+}
+
+#cellular-backup-status .cellular-help-trigger {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 2px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline dotted;
+    text-underline-offset: 2px;
+    cursor: help;
+}
+
+#cellular-backup-status .cellular-metrics .cellular-help-trigger {
+    text-align: start;
+    padding-inline: 0 5px;
+}
+
+#cellular-backup-status :is(.cellular-help-trigger, .cellular-copy, .cellular-section summary):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+}
+
+#cellular-backup-status .cellular-help-panel {
+    position: fixed;
+    z-index: 10;
+    inset: auto;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(300px, calc(100vw - 16px));
+    margin: 0;
+    padding: 7px 9px;
+    border-radius: 5px;
+    border: 1px solid #555c65;
+    background: #292e35;
+    color: #fff;
+    box-shadow: 0 3px 12px #0003;
+    overflow: auto;
+    pointer-events: auto;
+    overflow-wrap: anywhere;
+    text-align: start;
+    font-size: 0.89em;
+    line-height: 1.4;
+}
+
+#cellular-backup-status .cellular-no-signal {
+    margin: 0;
+    color: var(--cellular-muted);
+    font-size: 0.91em;
+    text-align: start;
+}
+
+#cellular-backup-status .cellular-footer {
+    font-size: 0.86em;
+    color: var(--cellular-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+#cellular-backup-status .cellular-updated {
+    min-width: 0;
+}
+
+#cellular-backup-status .cellular-activity {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 18px;
+    height: 18px;
+    margin-inline-start: auto;
+}
+
+#cellular-backup-status .cellular-activity::before {
+    content: "";
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+}
+
+#cellular-backup-status .cellular-activity:is([data-activity="fetching"], [data-activity="reading"])::before {
+    width: 13px;
+    height: 13px;
+    border: 2px solid var(--cellular-border);
+    border-inline-end-color: #4783cb;
+    animation: cellular-fetch-turn 0.8s linear infinite;
+}
+
+#cellular-backup-status .cellular-activity[data-activity="retry"]::before {
+    content: "!";
+    width: 13px;
+    height: 13px;
+    border-color: #b4781e;
+    color: var(--cellular-muted);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 10px;
+    text-align: center;
+}
+
+@keyframes cellular-fetch-turn {
+    to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #cellular-backup-status .cellular-activity:is([data-activity="fetching"], [data-activity="reading"])::before {
+        animation: none;
+    }
+}
+
+#cellular-backup-status [hidden] {
+    display: none;
+}
+
+@container cellular-backup (max-width: 245px) {
+    #cellular-backup-status .cellular-modem-facts > div {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+}
+
+@container cellular-backup (max-width: 206px) {
+    #cellular-backup-status .cellular-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    #cellular-backup-status .cellular-metrics > div {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px;
+    }
+}

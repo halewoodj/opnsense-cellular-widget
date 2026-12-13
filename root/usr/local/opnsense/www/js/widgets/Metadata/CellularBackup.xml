@@ -1,0 +1,11 @@
+<metadata>
+    <cellularbackup>
+        <filename>CellularBackup.js</filename>
+        <endpoints>
+            <endpoint>/api/cellular/status/read</endpoint>
+        </endpoints>
+        <translations>
+            <title>Cellular</title>
+        </translations>
+    </cellularbackup>
+</metadata>

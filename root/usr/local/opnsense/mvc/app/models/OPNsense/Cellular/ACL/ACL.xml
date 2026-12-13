@@ -1,0 +1,8 @@
+<acl>
+    <page-cellular-widget-status>
+        <name>Lobby: Cellular widget</name>
+        <patterns>
+            <pattern>api/cellular/status/read</pattern>
+        </patterns>
+    </page-cellular-widget-status>
+</acl>

@@ -1,0 +1,9 @@
+{
+  "interface": "opt7",
+  "at_port": "/dev/cuaU7.3",
+  "network_aliases": {
+    "23499": {
+      "EX": "Example Mobile"
+    }
+  }
+}
