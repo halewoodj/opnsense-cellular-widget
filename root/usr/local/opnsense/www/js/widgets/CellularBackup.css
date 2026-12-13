@@ -533,6 +533,23 @@
     margin-top: 4px;
 }
 
+#cellular-backup-status .cellular-diagnostics-text {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    resize: vertical;
+    color: inherit;
+    background: var(--cellular-surface);
+    border: 1px solid var(--cellular-border);
+    border-radius: 5px;
+    padding: 6px;
+}
+
+#cellular-backup-status .cellular-diagnostics-feedback {
+    margin: 0;
+    color: var(--cellular-muted);
+}
+
 #cellular-backup-status .cellular-help-trigger {
     min-width: 24px;
     min-height: 24px;

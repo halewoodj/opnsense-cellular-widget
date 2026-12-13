@@ -1,0 +1,77 @@
+name: Build release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check release version
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("manifest.json"))["version"])')
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          grep -Fx "const WIDGET_VERSION = '$version';" root/usr/local/opnsense/www/js/widgets/CellularBackup.js
+      - name: Build and smoke-test package on FreeBSD
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        with:
+          release: '15.1'
+          arch: x86_64
+          prepare: pkg install -y python3
+          run: |
+            set -eu
+            test "$(pkg config ABI)" = "FreeBSD:15:amd64"
+            python3 -B tests/test_status.py
+            python3 build-package.py --output dist
+            set -- dist/os-cellular-widget-*.pkg
+            test "$#" -eq 1
+            package="${1%.pkg}-freebsd15-amd64.pkg"
+            mv "$1" "$package"
+            pkg add "$package"
+            pkg check -s os-cellular-widget
+            python3 /usr/local/opnsense/scripts/cellular-widget/read_status.py | python3 -c 'import json,sys; assert json.load(sys.stdin) == {"ok": False}'
+            pkg delete -y os-cellular-widget
+            test ! -e /usr/local/etc/cron.d/cellular_widget
+      - name: Write package checksum
+        working-directory: dist
+        run: sha256sum ./*.pkg > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: freebsd15-amd64
+          path: |
+            dist/*.pkg
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  attest:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: freebsd15-amd64
+          path: dist
+      - name: Verify package checksum
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.pkg

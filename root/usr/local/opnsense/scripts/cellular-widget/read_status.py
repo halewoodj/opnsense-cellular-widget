@@ -45,6 +45,12 @@ class SettingsError(ValueError):
     pass
 
 
+class PortError(RuntimeError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
 def read_settings():
     try:
         settings = json.loads(SETTINGS.read_text(encoding='utf-8'))
@@ -77,7 +83,7 @@ def cellular_assignment(config, requested):
             continue
         if requested:
             if item.tag == requested:
-                candidates.append((name, profiles.get(name)))
+                candidates.append((item.tag, name, profiles.get(name)))
             continue
         profile = profiles.get(name)
         serial_ppp = profile is not None and profile.findtext('type') == 'ppp' and any(
@@ -86,10 +92,12 @@ def cellular_assignment(config, requested):
         if serial_ppp or re.fullmatch(r'(?:umb|wwan|rmnet|qmi)[0-9]+', name) or re.search(
             r'\b(?:cellular|lte|5g|4g|3g|wwan|mbim)\b', description, re.I
         ):
-            candidates.append((name, profile))
+            candidates.append((item.tag, name, profile))
     if len(candidates) == 1:
-        return candidates[0]
-    return '', None
+        logical, device, profile = candidates[0]
+        return {'logicalInterface': logical, 'interface': device}, profile
+    issue = 'selectInterface' if len(candidates) > 1 else 'missingInterface'
+    return {'interface': '', 'interfaceIssue': issue}, None
 
 
 def usb_serial_devices(lines):
@@ -120,19 +128,19 @@ def at_candidates(port, ppp_ports, serial_devices):
 def check_port(port, reserved):
     spare = os.stat(port)
     if not stat.S_ISCHR(spare.st_mode):
-        raise RuntimeError('AT port is not a character device')
+        raise PortError('invalidPort', 'AT port is not a character device')
     for path in reserved:
         if path == port or os.path.realpath(path) == os.path.realpath(port):
-            raise RuntimeError('AT port is reserved for PPP')
+            raise PortError('reservedPort', 'AT port is reserved for PPP')
         try:
             active = os.stat(path)
         except FileNotFoundError:
             continue
         if stat.S_ISCHR(active.st_mode) and active.st_rdev == spare.st_rdev:
-            raise RuntimeError('AT port shares a device with a PPP port')
+            raise PortError('reservedPort', 'AT port shares a device with a PPP port')
     holders = subprocess.run(['/usr/bin/fstat', port], capture_output=True, text=True, check=True, timeout=3)
     if len(holders.stdout.splitlines()) != 1:
-        raise RuntimeError('AT port is already open')
+        raise PortError('busyPort', 'AT port is already open')
     return spare.st_rdev
 
 
@@ -532,7 +540,7 @@ def apply_network_alias(network, settings):
             break
 
 
-def modem_snapshot(config, profile, settings):
+def modem_ports(config, profile, settings):
     configured = settings.get('at_port')
     if configured:
         devices = []
@@ -540,28 +548,68 @@ def modem_snapshot(config, profile, settings):
         try:
             inventory = subprocess.run(['/sbin/sysctl', 'dev.u3g'], capture_output=True, text=True, timeout=2)
         except (OSError, subprocess.SubprocessError):
-            return None, 'noPort'
+            return (), set(), 'noPort'
         devices = usb_serial_devices(inventory.stdout.splitlines())
     candidates = at_candidates(configured, profile_ports(profile) if profile is not None else (), devices)
-    if not candidates:
-        return None, 'selectPort' if devices else 'noPort'
     reserved = {port for item in config.findall('./ppps/ppp') for port in profile_ports(item)
                 if port.startswith('/dev/')}
+    return candidates, reserved, 'selectPort' if devices else 'noPort'
+
+
+def find_modem_port(config, profile, settings, read):
+    candidates, reserved, issue = modem_ports(config, profile, settings)
+    if candidates:
+        issue = ''
     for port in candidates:
         if port in reserved:
+            issue = issue or 'reservedPort'
             continue
         try:
-            return read_modem(port, reserved), ''
+            return read(port, reserved), ''
+        except PortError as error:
+            issue = issue or error.code
+        except FileNotFoundError:
+            issue = issue or 'missingPort'
         except (OSError, RuntimeError, subprocess.SubprocessError, csv.Error):
-            continue
-    return None, 'noPort'
+            issue = issue or 'noResponse'
+    return None, issue
+
+
+def modem_snapshot(config, profile, settings):
+    return find_modem_port(config, profile, settings, read_modem)
+
+
+def router_link():
+    settings = read_settings()
+    config = ET.parse(OPNSENSE_CONFIG)
+    assignment, profile = cellular_assignment(config, settings.get('interface'))
+    link = {**read_link(assignment['interface'], profile), **assignment}
+    return settings, config, profile, link
+
+
+def preflight():
+    try:
+        settings, config, profile, link = router_link()
+    except SettingsError as error:
+        return {'ready': False, 'issue': 'settings', 'message': str(error)}
+    except (OSError, ET.ParseError):
+        return {'ready': False, 'issue': 'config', 'message': 'Unable to read the OPNsense configuration'}
+
+    def available(port, reserved):
+        check_port(port, reserved)
+        return port
+
+    port, issue = find_modem_port(config, profile, settings, available)
+    return {
+        'ready': bool(port and link['interface']),
+        'wan': {key: link[key] for key in ('logicalInterface', 'interface', 'transport', 'state', 'interfaceIssue')
+                if key in link},
+        'at': {'port': port, 'source': 'configured' if settings.get('at_port') else 'automatic', 'issue': issue},
+    }
 
 
 def read_status():
-    settings = read_settings()
-    config = ET.parse(OPNSENSE_CONFIG)
-    interface, profile = cellular_assignment(config, settings.get('interface'))
-    link = read_link(interface, profile)
+    settings, config, profile, link = router_link()
     snapshot, issue = modem_snapshot(config, profile, settings)
     if snapshot is None:
         return {**read_cache(), 'link': link, 'wan': link['state'], 'refreshFailed': True, 'modemIssue': issue}
@@ -626,6 +674,17 @@ def cached_status():
     return snapshot
 
 
+def opnsense_version():
+    try:
+        version = subprocess.run(['/usr/local/sbin/opnsense-version', '-v'], capture_output=True,
+                                 text=True, check=True, timeout=2).stdout.strip()
+        if re.fullmatch(r'[0-9][A-Za-z0-9.\-]{0,31}', version):
+            return version
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
 def collect_status():
     fd = os.open(LOCK, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, 'rb') as lock:
@@ -640,6 +699,9 @@ def collect_status():
             snapshot = {**read_cache(), 'refreshFailed': True, 'modemIssue': 'settings'}
         except (OSError, RuntimeError, subprocess.SubprocessError, ET.ParseError, csv.Error):
             snapshot = {**read_cache(), 'refreshFailed': True}
+        version = opnsense_version()
+        if version:
+            snapshot['opnsenseVersion'] = version
 
         outfile = tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=CACHE.parent, delete=False)
         scratch = Path(outfile.name)
@@ -655,5 +717,11 @@ def collect_status():
 if __name__ == '__main__':
     if sys.argv[1:] == ['--collect']:
         collect_status()
+    elif sys.argv[1:] == ['--preflight']:
+        report = preflight()
+        print(json.dumps(report, indent=2))
+        sys.exit(0 if report['ready'] else 1)
+    elif sys.argv[1:]:
+        sys.exit(f'Usage: {sys.argv[0]} [--collect | --preflight]')
     else:
         print(json.dumps(cached_status()))

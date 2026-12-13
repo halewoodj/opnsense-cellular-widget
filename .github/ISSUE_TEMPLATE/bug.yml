@@ -1,0 +1,22 @@
+name: Bug report
+description: Report an installation, modem discovery or dashboard issue
+labels: []
+body:
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What happened?
+      description: Include the steps you took and what you expected to see.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Widget diagnostics
+      description: Paste the widget's Copy diagnostics output. If the widget cannot load, include the OPNsense and package versions, modem model and data link. Review the text before posting.
+      render: text
+  - type: input
+    id: last-working
+    attributes:
+      label: Last working widget version
+      description: Leave blank for a first installation.

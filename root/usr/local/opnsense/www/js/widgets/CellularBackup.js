@@ -3,6 +3,7 @@ const LTE_RSRP_THRESHOLDS = [-128, -118, -108, -98];
 const NR_RSRP_THRESHOLDS = [-125, -115, -105, -95];
 const STALE_AFTER_SECONDS = 120;
 const FETCH_INDICATOR_DELAY = 400;
+const WIDGET_VERSION = '3.1.0';
 const REGISTRATION_LABELS = {
     registered: 'Registered', roaming: 'Roaming', searching: 'Searching', denied: 'Registration denied',
     unregistered: 'Not registered', emergency: 'Emergency service only', unknown: 'Unknown'
@@ -16,8 +17,18 @@ const WAN_LABELS = {
     unassigned: 'WAN unassigned', unknown: 'WAN status unavailable'
 };
 const MODEM_ISSUES = {
-    noPort: 'AT diagnostics unavailable', selectPort: 'Select an AT port in cellular-widget.json',
-    settings: 'Check the settings in cellular-widget.json'
+    noPort: 'AT diagnostics unavailable. Set the dedicated AT port in cellular-widget.json.',
+    selectPort: 'Multiple modem layouts found. Set the dedicated AT port in cellular-widget.json.',
+    busyPort: 'The AT port is busy. Select an unused AT port.',
+    reservedPort: 'The AT port is reserved for PPP. Select a separate AT port.',
+    missingPort: 'The AT port is missing. Check the modem connection and port setting.',
+    invalidPort: 'The AT port setting does not point to a serial device.',
+    noResponse: 'No modem diagnostic response. Check that the AT port is correct.',
+    settings: 'Check the settings in cellular-widget.json.'
+};
+const INTERFACE_ISSUES = {
+    missingInterface: 'No cellular interface found. Check Interfaces → Assignments and the widget settings.',
+    selectInterface: 'Multiple cellular interfaces found. Set the interface in cellular-widget.json.'
 };
 const ACTIVITY_LABELS = {
     waiting: 'Waiting', fetching: 'Fetching reading…', reading: 'Reading modem…', retry: 'Waiting to retry'
@@ -54,7 +65,7 @@ export default class CellularBackup extends BaseWidget {
     getMarkup() {
         const widget = $(`
             <div id="cellular-backup-status">
-                <link rel="stylesheet" href="/ui/js/widgets/CellularBackup.css?v=3.0.1">
+                <link rel="stylesheet" href="/ui/js/widgets/CellularBackup.css?v=${WIDGET_VERSION}">
                 <div class="cellular-notice" role="status">Waiting for the first modem reading</div>
                 <div class="cellular-overview" hidden>
                     <div class="cellular-summary" tabindex="-1">
@@ -104,7 +115,7 @@ export default class CellularBackup extends BaseWidget {
                                 <dt>Firmware</dt>
                                 <dd>
                                     <code></code>
-                                    <button type="button" class="cellular-copy" aria-label="Copy firmware version">Copy</button>
+                                    <button type="button" class="cellular-copy cellular-copy-firmware" aria-label="Copy firmware version">Copy</button>
                                 </dd>
                             </div>
                             <div class="cellular-plmn" hidden><dt></dt><dd><code></code></dd></div>
@@ -121,8 +132,11 @@ export default class CellularBackup extends BaseWidget {
                 </details>
                 <div class="cellular-footer">
                     <span class="cellular-updated" hidden>Updated <time></time><span class="cellular-age"></span></span>
+                    <button type="button" class="cellular-copy cellular-diagnostics-button">Copy diagnostics</button>
                     <span class="cellular-activity" role="img" data-activity="waiting" aria-label="Waiting" title="Waiting"></span>
                 </div>
+                <textarea class="cellular-diagnostics-text" aria-label="Shareable diagnostics" rows="5" readonly hidden></textarea>
+                <p class="cellular-diagnostics-feedback" role="status" hidden></p>
             </div>
         `);
 
@@ -174,7 +188,8 @@ export default class CellularBackup extends BaseWidget {
             }
             this.requestGridUpdate();
         }, true);
-        this.root.on('click', '.cellular-copy', () => void this.copyFirmware());
+        this.root.on('click', '.cellular-copy-firmware', () => void this.copyFirmware());
+        this.root.on('click', '.cellular-diagnostics-button', () => void this.copyDiagnostics());
         this.root.on('click', '.cellular-cell-details > summary', event => {
             event.preventDefault();
             this.toggleCellRow(event.currentTarget.parentElement);
@@ -530,21 +545,29 @@ export default class CellularBackup extends BaseWidget {
         section.find('.cellular-no-modem-details').prop('hidden', hasDetails);
     }
 
-    async copyFirmware() {
-        const code = this.root.find('.cellular-firmware code')[0];
-        if (!code.textContent) {
-            return;
-        }
-        const feedback = this.root.find('.cellular-copy-feedback');
-        let copied = false;
+    async writeClipboard(value) {
         if (navigator.clipboard?.writeText) {
             try {
-                await navigator.clipboard.writeText(code.textContent);
-                copied = true;
+                await navigator.clipboard.writeText(value);
+                return true;
             } catch {
                 // This dashboard may open by IP on a local HTTP connection.
             }
         }
+        return false;
+    }
+
+    async copyFirmware() {
+        const root = this.root;
+        const code = root.find('.cellular-firmware code')[0];
+        if (!code.textContent) {
+            return;
+        }
+        let copied = await this.writeClipboard(code.textContent);
+        if (this.root !== root) {
+            return;
+        }
+        const feedback = root.find('.cellular-copy-feedback');
         if (!copied) {
             const selection = window.getSelection();
             const previous = Array.from({length: selection.rangeCount}, (_, index) => selection.getRangeAt(index).cloneRange());
@@ -569,6 +592,43 @@ export default class CellularBackup extends BaseWidget {
             feedback.text('');
             this.requestGridUpdate();
         }, 5000);
+    }
+
+    diagnostics() {
+        const modem = this.modemReading?.modem ?? {};
+        const fields = [
+            ['Widget', WIDGET_VERSION],
+            ['OPNsense', /^[0-9][A-Za-z0-9.-]{0,31}$/.test(this.opnsenseVersion) ? this.opnsenseVersion : null],
+            ['Modem', /^[A-Za-z][A-Za-z0-9_-]{1,47}$/.test(modem.model ?? '') ? modem.model : null],
+            ['Firmware', /^[A-Za-z][A-Za-z0-9_.-]{2,95}$/.test(modem.firmware ?? '') ? modem.firmware : null],
+            ['USB mode', /^(QMI \(RmNet\)|ECM|MBIM|RNDIS|NCM|Mode \d{1,3})$/.test(modem.usbMode ?? '') ? modem.usbMode : null],
+            ['Data link', ['PPP over USB serial', 'USB Ethernet', 'MBIM', 'QMI (RmNet)', 'Mobile broadband',
+                'Network interface', 'PPPoE', 'PPTP', 'L2TP', 'Point-to-point'].includes(this.link?.transport) ? this.link.transport : null],
+            ['WAN', WAN_LABELS[this.link?.state]],
+            ['WAN setup', INTERFACE_ISSUES[this.link?.interfaceIssue]],
+            ['Collector', this.collecting ? 'Reading modem' : this.refreshIssue === 'fetch' ? 'Dashboard refresh failed' :
+                this.refreshIssue === 'modem' ? this.modemIssue ?? 'Modem read failed' :
+                    !Number.isFinite(this.sampledAt) ? 'Waiting for the first reading' :
+                        Date.now() / 1000 - this.sampledAt >= STALE_AFTER_SECONDS ? 'Reading overdue' : 'Current reading']
+        ];
+        return fields.filter(([, value]) => value).map(([name, value]) => `${name}: ${value}`).join('\n');
+    }
+
+    async copyDiagnostics() {
+        const root = this.root;
+        const report = this.diagnostics();
+        const copied = await this.writeClipboard(report);
+        if (this.root !== root) {
+            return;
+        }
+        const output = root.find('.cellular-diagnostics-text').prop('hidden', copied).val(copied ? '' : report);
+        root.find('.cellular-diagnostics-feedback').prop('hidden', false).text(copied ? 'Diagnostics copied.' :
+            'Copy the selected diagnostic text to share it.');
+        if (!copied) {
+            output[0].focus();
+            output[0].select();
+        }
+        this.requestGridUpdate();
     }
 
     renderReading(data) {
@@ -653,9 +713,11 @@ export default class CellularBackup extends BaseWidget {
 
         const issue = {fetch: 'Dashboard refresh failed', modem: this.modemIssue ?? 'Modem read failed'}[this.refreshIssue];
         const stale = age != null && (age >= STALE_AFTER_SECONDS || Boolean(issue));
-        const level = stale ? 'stale' : age == null && issue ? 'error' : '';
-        const message = stale ? `Showing last known reading · ${issue ?? 'Modem updates overdue'}` :
-            age == null ? issue ?? 'Waiting for the first modem reading' : '';
+        const setup = INTERFACE_ISSUES[this.link?.interfaceIssue];
+        const level = stale ? 'stale' : (age == null && issue) || setup ? 'error' : '';
+        const readingNotice = stale ? `Showing last known reading · ${issue ?? 'Modem updates overdue'}` :
+            age == null ? issue ?? (setup ? '' : 'Waiting for the first modem reading') : '';
+        const message = [readingNotice, setup].filter(Boolean).join(' ');
         const notice = this.root.find('.cellular-notice');
         if (notice.text() !== message || notice.attr('data-level') !== level) {
             notice.text(message).attr('data-level', level).prop('hidden', !message);
@@ -701,6 +763,7 @@ export default class CellularBackup extends BaseWidget {
         }
 
         this.collecting = Boolean(data?.collecting);
+        this.opnsenseVersion = data?.opnsenseVersion ?? this.opnsenseVersion;
         const known = data?.ok && Number.isFinite(data.sampledAt);
         this.refreshIssue = data?.refreshFailed ? 'modem' : !data || (!known && Number.isFinite(this.sampledAt)) ? 'fetch' : '';
         this.modemIssue = MODEM_ISSUES[data?.modemIssue];

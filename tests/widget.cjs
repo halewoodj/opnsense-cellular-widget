@@ -161,6 +161,23 @@ const visible = selector => !query(selector).closest('[hidden]');
     assert.match(query('.cellular-copy-feedback').textContent, /Firmware selected/);
     assert.equal(window.getSelection().toString(), healthy.modem.firmware);
 
+    await render({...healthy, sampledAt: ++clock, opnsenseVersion: '26.7.11p1',
+        modem: {...healthy.modem, imei: '123456789012345', iccid: '1234567890123456789'},
+        link: {...healthy.link, address: '192.0.2.104'}});
+    await widget.copyDiagnostics();
+    const diagnostics = query('.cellular-diagnostics-text');
+    assert.equal(diagnostics.hidden, false);
+    assert.equal(diagnostics.selectionEnd, diagnostics.value.length);
+    assert.match(diagnostics.value, /Widget: 3\.1\.0\nOPNsense: 26\.7\.11p1\nModem: RM502Q-AE/);
+    assert.match(diagnostics.value, /Data link: PPP over USB serial/);
+    assert.doesNotMatch(diagnostics.value, /Example Mobile|23430|internet\.example|cuaU|ppp7|192\.0\.2|1234567890|3240453/);
+    Object.defineProperty(window.navigator, 'clipboard', {value: {writeText: async text => {
+        assert.equal(text, diagnostics.value);
+    }}});
+    await widget.copyDiagnostics();
+    assert.equal(diagnostics.hidden, true);
+    assert.equal(query('.cellular-diagnostics-feedback').textContent, 'Diagnostics copied.');
+
     widget.ajaxCall = () => new Promise(resolve => setTimeout(() => resolve({...healthy, sampledAt: clock}), 480));
     const slow = widget.onWidgetTick();
     await new Promise(resolve => setTimeout(resolve, 450));
@@ -231,6 +248,10 @@ const visible = selector => !query(selector).closest('[hidden]');
     assert.equal(query('[data-modem-field=dataLink] code').textContent, 'USB Ethernet · ue1');
     assert.equal(query('[data-modem-field=dataPort]').hidden, true);
     assert.equal(query('[data-modem-field=apn]').hidden, true);
+
+    await render({ok: false, refreshFailed: true, modemIssue: 'busyPort',
+        link: {state: 'unassigned', interfaceIssue: 'selectInterface', sampledAt: ++clock}});
+    assert.match(query('.cellular-notice').textContent, /AT port is busy.*Multiple cellular interfaces found/);
 
     clock++;
     await render({...healthy, sampledAt: clock, modem: {...healthy.modem, usbMode: 'MBIM'},

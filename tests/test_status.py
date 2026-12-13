@@ -40,22 +40,23 @@ class AssignmentTests(unittest.TestCase):
     def test_tracks_the_same_assignment_through_switch_and_rollback(self):
         for interface in ('ppp7', 'ue1', 'umb1', 'ppp7'):
             assigned, profile = widget.cellular_assignment(config(interface), 'opt7')
-            self.assertEqual(assigned, interface)
+            self.assertEqual(assigned, {'interface': interface, 'logicalInterface': 'opt7'})
             self.assertEqual(profile is not None, interface == 'ppp7')
 
     def test_recognises_one_assignment_without_overriding_a_usb_nic(self):
         assigned, _ = widget.cellular_assignment(config('ue1', descr='Travel 5G'), None)
-        self.assertEqual(assigned, 'ue1')
-        self.assertEqual(widget.cellular_assignment(config('ue1', descr='USB office LAN'), None), ('', None))
-        self.assertEqual(widget.cellular_assignment(config('umb1', descr='Backup'), None)[0], 'umb1')
-        self.assertEqual(widget.cellular_assignment(config('ppp7', descr='Backup'), None)[0], 'ppp7')
-        self.assertEqual(widget.cellular_assignment(config('ue1'), 'opt8'), ('', None))
+        self.assertEqual(assigned['interface'], 'ue1')
+        missing = ({'interface': '', 'interfaceIssue': 'missingInterface'}, None)
+        self.assertEqual(widget.cellular_assignment(config('ue1', descr='USB office LAN'), None), missing)
+        self.assertEqual(widget.cellular_assignment(config('umb1', descr='Backup'), None)[0]['interface'], 'umb1')
+        self.assertEqual(widget.cellular_assignment(config('ppp7', descr='Backup'), None)[0]['interface'], 'ppp7')
+        self.assertEqual(widget.cellular_assignment(config('ue1'), 'opt8'), missing)
 
     def test_refuses_to_guess_with_multiple_cellular_assignments(self):
         tree = config('ue1')
         tree.find('interfaces').append(ET.fromstring('<opt8><if>umb1</if><descr>5G</descr></opt8>'))
-        self.assertEqual(widget.cellular_assignment(tree, None), ('', None))
-        self.assertEqual(widget.cellular_assignment(tree, 'opt8')[0], 'umb1')
+        self.assertEqual(widget.cellular_assignment(tree, None), ({'interface': '', 'interfaceIssue': 'selectInterface'}, None))
+        self.assertEqual(widget.cellular_assignment(tree, 'opt8')[0]['interface'], 'umb1')
 
 
 class DataLinkTests(unittest.TestCase):
@@ -70,7 +71,7 @@ class DataLinkTests(unittest.TestCase):
                 live = f'{interface}: flags=8843<UP,BROADCAST,RUNNING> metric 0 mtu 1500\n' \
                     '    inet 192.0.2.22 netmask 0xffffff00\n'
                 with patch.object(widget.subprocess, 'run', side_effect=[yes(live), yes(f'interface: {interface}')]) as call:
-                    link = widget.read_link(assigned, profile)
+                    link = widget.read_link(assigned['interface'], profile)
                 self.assertEqual(link['state'], 'active')
                 self.assertEqual(link['defaultFamilies'], [4])
                 self.assertEqual(link['transport'], expected)
@@ -142,10 +143,30 @@ dev.u3g.2.%desc: Other vendor modem
             self.assertEqual(widget.modem_snapshot(config('ue1', profiles=''), None, {}), ('radio data', ''))
         self.assertEqual(modem.call_args_list[1].args, ('/dev/cuaU7.2', set()))
         with patch.object(widget.subprocess, 'run', return_value=yes(info)), patch.object(
-            widget, 'read_modem', side_effect=RuntimeError('busy')
+            widget, 'read_modem', side_effect=widget.PortError('busyPort', 'busy')
         ) as modem:
-            self.assertEqual(widget.modem_snapshot(config('ue1'), None, {}), (None, 'noPort'))
+            self.assertEqual(widget.modem_snapshot(config('ue1'), None, {}), (None, 'busyPort'))
         modem.assert_called_once_with('/dev/cuaU7.3', {'/dev/cuaU7.2'})
+
+    def test_preflight_checks_the_port_without_opening_a_serial_session(self):
+        link = {'interface': 'ue1', 'logicalInterface': 'opt7', 'transport': 'USB Ethernet',
+                'state': 'standby', 'apn': 'private.example', 'dataPort': '/dev/cuaU7.2'}
+        settings = {'at_port': '/dev/cuaU7.3'}
+        with patch.object(widget, 'router_link', return_value=(settings, config('ue1'), None, link)), patch.object(
+            widget, 'check_port'
+        ) as check, patch.object(widget, 'read_modem') as modem:
+            self.assertEqual(widget.preflight(), {
+                'ready': True,
+                'wan': {'interface': 'ue1', 'logicalInterface': 'opt7', 'transport': 'USB Ethernet', 'state': 'standby'},
+                'at': {'port': '/dev/cuaU7.3', 'source': 'configured', 'issue': ''},
+            })
+            check.assert_called_once_with('/dev/cuaU7.3', {'/dev/cuaU7.2'})
+            modem.assert_not_called()
+            check.side_effect = FileNotFoundError
+            self.assertEqual(widget.preflight()['at']['issue'], 'missingPort')
+            self.assertFalse(widget.preflight()['ready'])
+        with patch.object(widget, 'router_link', side_effect=widget.SettingsError('Invalid settings')):
+            self.assertEqual(widget.preflight(), {'ready': False, 'issue': 'settings', 'message': 'Invalid settings'})
 
 
 class SnapshotTests(unittest.TestCase):
@@ -160,7 +181,7 @@ class SnapshotTests(unittest.TestCase):
             snapshot = widget.read_status()
         self.assertTrue(snapshot['refreshFailed'])
         self.assertEqual(snapshot['sampledAt'], 100)
-        self.assertEqual(snapshot['link'], live)
+        self.assertEqual(snapshot['link'], {**live, 'logicalInterface': 'opt7'})
         self.assertEqual(snapshot['wan'], 'active')
         self.assertEqual(snapshot['cells'][0]['radio'], 'LTE B3')
 
