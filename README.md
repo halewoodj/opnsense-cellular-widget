@@ -27,6 +27,10 @@ Download the package from the [latest GitHub release](https://github.com/halewoo
 3. The collector runs every minute. To populate the first sample immediately, run `/usr/local/bin/python3 /usr/local/opnsense/scripts/cellular-widget/read_status.py --collect`.
 4. Add **Cellular** from the Lobby dashboard’s widget picker. The **Lobby: Cellular widget** privilege grants access to the status endpoint for delegated users.
 
+To upgrade, install the newer package with `pkg add ./<new-package-filename>` and reload the dashboard. After an OPNsense upgrade, check that the package is still installed and that the collector still reports the expected interface. If the FreeBSD package ABI changes, build a package on the new target release.
+
+To uninstall, remove **Cellular** from the dashboard and run `pkg delete os-cellular-widget` followed by `service configd restart`. The optional local settings file is kept for reuse. Remove it separately if you want to discard those settings.
+
 ## Configure
 
 The optional local settings file is `/usr/local/etc/cellular-widget.json`. It is separate from the package and persists across package upgrades. Set its owner to root and permissions to `0644`. Edit the values in `cellular-widget.example.json` for your installation before copying it to that path.
@@ -39,6 +43,15 @@ The collector checks serial devices against every configured PPP port and checks
 
 Run `configctl cellularwidget read` to inspect the local, cached status, including the WAN interface, transport, sample timestamps and any modem reading error.
 If the local settings file contains invalid JSON or an unsupported field value, the widget retains its last available reading and flags the settings file.
+
+## Troubleshoot
+
+| What the widget shows | What to check |
+| --- | --- |
+| Cellular interface not found | Confirm the logical identifier under **Interfaces → Assignments**. Set `interface` explicitly if discovery is ambiguous. |
+| No modem reading or stale radio data | Confirm that the dedicated AT callout device exists and is idle. Set `at_port` explicitly if your modem exposes a different serial layout. |
+| No fresh samples after installation | Check `configctl cellularwidget read` from a root shell. Restart `configd` if the action is missing, then run the collector once to get the first sample. |
+| WAN standby despite cellular traffic | Check the system default route and the firewall’s gateway rules. Policy-routed traffic can use cellular while the system default route stays on another WAN. |
 
 ## Build and test
 
